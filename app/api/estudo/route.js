@@ -31,6 +31,7 @@ const SCHEMAS = {
     conexoes: lista(obj({ referencia: S, explicacao: S })),
     versiculoChave: obj({ referencia: S, motivo: S }),
     glossario: lista(obj({ termo: S, significado: S })),
+    originais: lista(obj({ palavra: S, original: S, sentido: S, observacao: S })),
     mensagem: S,
   }),
   geral: obj({ oQueEsperar: S, ligacaoEntreLeituras: S, mensagemPrincipal: S, temas: lista(S) }),
@@ -58,7 +59,15 @@ quando trouxerem uma interpretação própria de uma tradição, apresente-a com
 ` : ""}
 Inclua: resumo do que acontece; autoria e data provável (indique quando há debate); contexto histórico, político e social;
 personagens principais; povos e costumes citados; geografia (lugares mencionados e onde ficam hoje); conexões com outras
-partes da Bíblia (com referências); um versículo-chave; glossário dos termos difíceis; e a mensagem central do trecho.`,
+partes da Bíblia (com referências); um versículo-chave; glossário dos termos difíceis; e a mensagem central do trecho.
+
+"originais" (NAS LÍNGUAS ORIGINAIS): escolha de 2 a 5 palavras ou expressões do trecho em que o hebraico/aramaico (AT)
+ou o grego (NT) acrescenta sentido, tem nuances que a tradução não alcança, foi traduzido de formas diferentes ao longo
+da história ou costuma ser mal compreendido. Para cada uma: "palavra" (como aparece na tradução em português),
+"original" (o termo na língua original + transliteração, ex.: "hesed (חֶסֶד)"), "sentido" (o significado literal e o
+campo de sentido) e "observacao" (o que muda ou se perde na tradução e por que isso importa para entender o texto).
+Seja rigoroso: use apenas termos e sentidos bem estabelecidos nos léxicos e comentários; quando houver debate entre
+estudiosos, diga isso; se não tiver segurança sobre um termo, não o inclua. Se não houver nada relevante, devolva lista vazia.`,
     };
   }
   const dia = plano.dias.find((d) => d.numero === info.dia);
@@ -107,11 +116,14 @@ export async function POST(req) {
   const ref = db.doc(`estudos/${id}`);
 
   // Trava para duas pessoas não gerarem o mesmo estudo ao mesmo tempo
+  let anterior = null; // estudo antigo, devolvido se a nova geração falhar
   const pode = await db.runTransaction(async (t) => {
     const s = await t.get(ref);
     if (s.exists) {
       const r = s.data();
-      if (r.status === "pronto") return "pronto";
+      if (r.status === "pronto") anterior = r;
+      // estudos de trecho antigos (sem "línguas originais") podem ser gerados de novo
+      if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 2)) return "pronto";
       const idade = Date.now() - (r.iniciadoEm?.toMillis?.() || 0);
       if (r.status === "gerando" && idade < 150000) return "gerando";
     }
@@ -124,13 +136,13 @@ export async function POST(req) {
     const { prompt, referencia: refTxt } = await montar(info, db);
     const estudo = await gerarJSON(prompt, SCHEMAS[info.tipo]);
     await ref.set({
-      status: "pronto", tipo: info.tipo, referencia: refTxt, ...estudo,
+      status: "pronto", tipo: info.tipo, versao: 2, referencia: refTxt, ...estudo,
       modelo: MODELO, geradoEm: FieldValue.serverTimestamp(),
     });
     return Response.json({ status: "pronto" });
   } catch (e) {
     console.error("Erro ao gerar estudo", id, e);
-    await ref.delete().catch(() => {});
+    await (anterior ? ref.set(anterior) : ref.delete()).catch(() => {});
     return Response.json({ erro: "Não foi possível gerar o estudo agora. Tente de novo." }, { status: 500 });
   }
 }
