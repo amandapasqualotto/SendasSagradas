@@ -2,7 +2,7 @@
 // Explica uma palavra no contexto do versículo. Cada explicação fica salva em
 // significados/{palavra}_{COD}_{c}_{v} e é reaproveitada por todos os usuários.
 import { getAdmin, usuarioDaRequisicao } from "@/lib/firebase-admin";
-import { gerarJSON, MODELO, S, obj } from "@/lib/gemini";
+import { gerar, mensagemErro, S, obj } from "@/lib/gemini";
 import { porCodigo } from "@/lib/livros";
 
 export const maxDuration = 60;
@@ -25,7 +25,7 @@ export async function POST(req) {
   if (s.exists) return Response.json(s.data());
 
   try {
-    const r = await gerarJSON(
+    const { dados: r, modelo } = await gerar(
       `Você é um professor de Bíblia que explica palavras de forma simples, em português do Brasil.
 Explique a palavra "${palavra}" como aparece em ${livro.nome} ${c}:${v}:
 "${String(texto || "").slice(0, 600)}"
@@ -36,11 +36,11 @@ Explique a palavra "${palavra}" como aparece em ${livro.nome} ${c}:${v}:
 deixe vazio se não tiver certeza.`,
       SCHEMA, 0.3
     );
-    const dados = { ...r, palavra, referencia: `${livro.nome} ${c}:${v}`, modelo: MODELO, criadoEm: FieldValue.serverTimestamp() };
+    const dados = { ...r, palavra, referencia: `${livro.nome} ${c}:${v}`, modelo, criadoEm: FieldValue.serverTimestamp() };
     await ref.set(dados);
     return Response.json({ ...r, palavra, referencia: dados.referencia });
   } catch (e) {
     console.error("significado", e);
-    return Response.json({ erro: "Não foi possível buscar o significado agora." }, { status: 500 });
+    return Response.json({ erro: mensagemErro(e) }, { status: 500 });
   }
 }
