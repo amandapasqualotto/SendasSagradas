@@ -30,6 +30,7 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
   }
 
   const pronto = est?.status === "pronto";
+  const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 2); // feito antes das "línguas originais"
   const gerando = pedindo || est?.status === "gerando";
 
   return (
@@ -39,6 +40,7 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
         : gerando ? <p className="peq"><span className="girando">✦</span> Preparando o estudo… leva uns 20 segundos.</p>
         : <button className="btn cheio peq" onClick={gerar}>✦ {rotulo}</button>}
       {erro && <p className="erro">{erro}</p>}
+      {antigo && !gerando && <p className="peq">Há uma versão nova deste estudo com as línguas originais. <button className="btn peq" onClick={gerar}>Atualizar estudo</button></p>}
       {pronto && aberto && <Conteudo e={est} />}
     </div>
   );
@@ -74,6 +76,10 @@ function Conteudo({ e }) {
       <details><summary>Povos e culturas</summary><p>{e.povosECulturas}</p></details>
       {e.geografia?.length > 0 && <details><summary>Geografia</summary><Lista itens={e.geografia} chave="lugar" valor="descricao" /></details>}
       {e.conexoes?.length > 0 && <details><summary>Conexões com outras partes da Bíblia</summary><Lista itens={e.conexoes} chave="referencia" valor="explicacao" /></details>}
+      {e.originais?.length > 0 && <details><summary>Nas línguas originais</summary>
+        <ul className="originais">{e.originais.map((o, i) => (
+          <li key={i}><strong>“{o.palavra}”</strong> — <em>{o.original}</em><br />{o.sentido}{o.observacao && <><br /><span className="peq">{o.observacao}</span></>}</li>))}</ul>
+      </details>}
       {e.glossario?.length > 0 && <details><summary>Glossário</summary><Lista itens={e.glossario} chave="termo" valor="significado" /></details>}
       {e.versiculoChave && <p className="chave">★ <strong>{e.versiculoChave.referencia}</strong> — {e.versiculoChave.motivo}</p>}
     </div>
