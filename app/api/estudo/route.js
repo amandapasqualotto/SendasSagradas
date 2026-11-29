@@ -5,7 +5,7 @@
 //   d12_oracao    -> oração e reflexões do Dia 12
 // Os estudos de trecho usam também os materiais de apoio importados (PDFs).
 import { getAdmin, usuarioDaRequisicao } from "@/lib/firebase-admin";
-import { gerarJSON, MODELO, S, lista, obj } from "@/lib/gemini";
+import { gerar, mensagemErro, S, lista, obj } from "@/lib/gemini";
 import { lerId } from "@/lib/estudos";
 import { porCodigo, referencia } from "@/lib/livros";
 import { buscarPorCodigo } from "@/lib/biblia.mjs";
@@ -134,15 +134,15 @@ export async function POST(req) {
 
   try {
     const { prompt, referencia: refTxt } = await montar(info, db);
-    const estudo = await gerarJSON(prompt, SCHEMAS[info.tipo]);
+    const { dados: estudo, modelo } = await gerar(prompt, SCHEMAS[info.tipo]);
     await ref.set({
       status: "pronto", tipo: info.tipo, versao: 2, referencia: refTxt, ...estudo,
-      modelo: MODELO, geradoEm: FieldValue.serverTimestamp(),
+      modelo, geradoEm: FieldValue.serverTimestamp(),
     });
     return Response.json({ status: "pronto" });
   } catch (e) {
     console.error("Erro ao gerar estudo", id, e);
     await (anterior ? ref.set(anterior) : ref.delete()).catch(() => {});
-    return Response.json({ erro: "Não foi possível gerar o estudo agora. Tente de novo." }, { status: 500 });
+    return Response.json({ erro: mensagemErro(e) }, { status: 500 });
   }
 }
