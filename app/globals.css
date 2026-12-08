@@ -55,9 +55,12 @@ h2.secao{text-align:center;margin-top:1.6em}
 .sugerido .icone{flex:0 0 42px;height:42px;border-radius:50%;background:var(--bordo);color:var(--papel);display:flex;align-items:center;justify-content:center;font-size:1.1rem}
 .previa{padding-left:18px;margin:.4em 0}.previa li{margin:.3em 0}
 .lista-dias{list-style:none;padding:0;margin:0}
-.lista-dias a{display:flex;gap:12px;padding:8px 4px;border-bottom:1px dashed rgba(176,141,87,.5);text-decoration:none;color:inherit}
-.lista-dias a:hover{background:rgba(176,141,87,.1)}
-.lista-dias .num{flex:0 0 34px;height:34px;border:1px solid var(--ouro);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.85rem}
+.lista-dias li{display:flex;align-items:center;gap:12px;padding:6px 4px;border-bottom:1px dashed rgba(176,141,87,.5)}
+.lista-dias a{flex:1;padding:4px 0;text-decoration:none;color:inherit}
+.lista-dias li:hover{background:rgba(176,141,87,.1)}
+.lista-dias .num{flex:0 0 34px;height:34px;border:1px solid var(--ouro);border-radius:50%;display:flex;align-items:center;justify-content:center;font:inherit;font-size:.85rem;background:none;color:inherit;cursor:pointer;transition:transform .15s}
+.lista-dias .num:hover{transform:scale(1.1);border-color:var(--bordo)}
+.lista-dias .num:disabled{cursor:wait;opacity:.6}
 .lista-dias li.ok .num{background:var(--bordo);color:var(--papel);border-color:var(--bordo)}
 .livros{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .livro{padding:8px 12px;border:1px solid var(--ouro);border-radius:6px;text-decoration:none;color:inherit}
@@ -95,3 +98,13 @@ details.secao-dia[open]>summary::before{transform:rotate(90deg)}
 .sugerido:hover{transform:none}
 .tema{background:none;border:1px solid var(--ouro);border-radius:99px;padding:1px 10px;font:inherit;font-size:.9rem;color:var(--bordo);cursor:pointer}
 .originais li{margin:.6em 0}
+/* --- discipulado (chat com a IA) --- */
+.chat{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.msg{max-width:88%;padding:10px 14px;border-radius:14px;line-height:1.55}
+.msg p{margin:.3em 0}.msg ul,.msg ol{margin:.3em 0;padding-left:20px}
+.msg.eu{align-self:flex-end;background:var(--bordo);color:var(--papel);border-bottom-right-radius:4px}
+.msg.ia{align-self:flex-start;background:var(--cartao);border:1px solid var(--ouro);border-bottom-left-radius:4px}
+.sugestoes{display:flex;flex-wrap:wrap;gap:6px}
+.caixa-chat{position:sticky;bottom:10px;display:flex;gap:8px;align-items:flex-end;background:var(--cartao);border:1px solid var(--ouro);border-radius:14px;padding:8px}
+.caixa-chat textarea{margin:0;border:none;resize:none;min-height:44px;max-height:160px;background:transparent}
+.caixa-chat textarea:focus{outline:none}
