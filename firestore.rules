@@ -22,7 +22,12 @@ service cloud.firestore {
       // o e-mail gravado precisa ser o da própria conta (evita mandar lembrete para terceiros)
       allow write: if logado() && request.auth.uid == uid
         && (!('email' in request.resource.data) || request.resource.data.email == request.auth.token.email);
-      match /{document=**} { allow read, write: if logado() && request.auth.uid == uid; }
+      // dados do próprio usuário: progresso, grifos e a conversa do Discipulado
+      match /progresso/{id} { allow read, write: if logado() && request.auth.uid == uid; }
+      match /destaques/{id} { allow read, write: if logado() && request.auth.uid == uid; }
+      match /discipulado/{id} { allow read, write: if logado() && request.auth.uid == uid; }
+      // contador de uso do chat: o usuário só lê; quem grava é o servidor
+      match /uso/{id} { allow read: if logado() && request.auth.uid == uid; }
     }
 
     // Mural da comunidade
