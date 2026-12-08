@@ -58,7 +58,7 @@ export default function VisaoGeral() {
                     aria-label={ok ? `Desmarcar o Dia ${d.numero}` : `Marcar o Dia ${d.numero} como lido`}
                     title={ok ? "Desmarcar" : "Marcar como lido"}>{ok ? "✓" : d.numero}</button>
                   <Link href={`/dia/${d.numero}`}>
-                    <span><strong>Dia {d.numero}</strong>{d.origemCalendario ? <span className="peq"> · {d.origemCalendario.dia}/{String(d.origemCalendario.mes).padStart(2, "0")}</span> : null}<br />{d.refs}</span>
+                    <span><strong>Dia {d.numero}</strong><br />{d.refs}</span>
                   </Link>
                 </li>);
             })}
