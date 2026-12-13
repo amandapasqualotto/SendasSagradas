@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Tema from "./Tema";
 
-const LINKS = [["/", "Início"], ["/plano", "Plano"], ["/biblia", "Bíblia"], ["/discipulado", "Discipulado"], ["/mural", "Mural"], ["/destaques", "Destaques"], ["/conta", "Conta"]];
+const LINKS = [["/", "Início"], ["/palavra", "Palavra do dia"], ["/plano", "Plano"], ["/biblia", "Bíblia"], ["/discipulado", "Discipulado"], ["/mural", "Mural"], ["/destaques", "Destaques"], ["/conta", "Conta"]];
 
 export default function Nav() {
   const p = usePathname();
