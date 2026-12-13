@@ -9,6 +9,8 @@ import { useProgresso, diaAtual, TOTAL } from "@/lib/progresso";
 import { porCodigo } from "@/lib/livros";
 import { SUGERIDOS } from "@/lib/sugeridos";
 import Nav from "@/components/Nav";
+import CartaoPalavra from "@/components/CartaoPalavra";
+import { dataHoje } from "@/lib/palavra";
 import Tema from "@/components/Tema";
 
 function Login() {
@@ -45,11 +47,13 @@ function Inicio({ user }) {
   const [perfil, setPerfil] = useState(null);
   const [posts, setPosts] = useState([]);
   const [nDest, setNDest] = useState(null);
+  const [palavra, setPalavra] = useState(null);
 
   useEffect(() => {
     getDoc(doc(db, "usuarios", user.uid)).then((s) => setPerfil(s.exists() ? s.data() : {}));
     getDocs(query(collection(db, "mural"), orderBy("criadoEm", "desc"), limit(3)))
       .then((s) => setPosts(s.docs.map((d) => ({ id: d.id, ...d.data() })))).catch(() => {});
+    getDoc(doc(db, "palavras", dataHoje())).then((s) => s.exists() && s.data().status === "pronto" && setPalavra(s.data())).catch(() => {});
     getCountFromServer(collection(db, "usuarios", user.uid, "destaques"))
       .then((s) => setNDest(s.data().count)).catch(() => setNDest(0));
   }, [user.uid]);
@@ -68,6 +72,10 @@ function Inicio({ user }) {
     <main className="largo"><Nav />
       <h1>{nome ? `Olá, ${nome}!` : "Sendas Sagradas"}</h1><div className="orn">❦ ❦ ❦</div>
       <div className="cards">
+        <section className="card card-largo">
+          {palavra ? <CartaoPalavra p={palavra} compacto /> : <><h2>Palavra do dia</h2><p>Uma mensagem e um versículo diferentes a cada dia, com um tema novo.</p></>}
+          <p className="botoes" style={{ marginBottom: 0 }}><Link className="btn cheio" href="/palavra">{palavra ? "Ler a palavra de hoje" : "Abrir a palavra de hoje"}</Link></p>
+        </section>
         <section className="card">
           <h2>Plano de estudo</h2>
           <p>Você está no <strong>Dia {atual}</strong> de {TOTAL}.</p>

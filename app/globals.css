@@ -108,3 +108,10 @@ details.secao-dia[open]>summary::before{transform:rotate(90deg)}
 .caixa-chat{position:sticky;bottom:10px;display:flex;gap:8px;align-items:flex-end;background:var(--cartao);border:1px solid var(--ouro);border-radius:14px;padding:8px}
 .caixa-chat textarea{margin:0;border:none;resize:none;min-height:44px;max-height:160px;background:transparent}
 .caixa-chat textarea:focus{outline:none}
+/* --- palavra do dia --- */
+.card-largo{grid-column:1/-1}
+.palavra h2{margin:.2em 0 .4em}
+.tema-dia{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:0}
+.tema-dia>span:first-child{border:1px solid var(--ouro);border-radius:99px;padding:1px 12px;font-size:.85rem;color:var(--bordo)}
+.versiculo-dia{margin:12px 0;padding:12px 16px;border-left:3px solid var(--bordo);background:rgba(176,141,87,.12);border-radius:0 8px 8px 0;font-size:1.08rem;font-style:italic}
+.versiculo-dia a{font-style:normal}
