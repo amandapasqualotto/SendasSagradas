@@ -31,7 +31,7 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
   }
 
   const pronto = est?.status === "pronto";
-  const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 3); // feito antes das línguas originais / do mapa
+  const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 4); // feito antes das línguas originais / do mapa
   const gerando = pedindo || est?.status === "gerando";
 
   return (

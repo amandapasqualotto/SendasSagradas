@@ -41,6 +41,39 @@ const SCHEMA_GEO = obj({
   geografia: lista(obj({ lugar: S, antigamente: S, hoje: S, descricao: S, certeza: S, lat: NUM, lng: NUM })),
 });
 
+// --- Geografia: normaliza a resposta da IA e tenta de novo se vier sem "antigamente"/"hoje"/coordenadas ---
+const num = (v) => { const n = typeof v === "string" ? parseFloat(v.replace(",", ".")) : v; return Number.isFinite(n) ? n : 0; };
+const tirarAcento = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function normalizarGeo(dados) {
+  const itens = Array.isArray(dados) ? dados : dados?.geografia || dados?.lugares || [];
+  return itens.filter((x) => x && typeof x === "object").map((x) => {
+    const c = tirarAcento(x.certeza);
+    return {
+      lugar: x.lugar || x.nome || "",
+      antigamente: x.antigamente || x.naEpoca || x.epoca || x.epocaBiblica || "",
+      hoje: x.hoje || x.atualmente || x.localAtual || "",
+      descricao: x.descricao || x.papel || "",
+      certeza: c.startsWith("prov") ? "provável" : c.startsWith("incert") || c.startsWith("desc") ? "incerta" : "conhecida",
+      lat: num(x.lat ?? x.latitude), lng: num(x.lng ?? x.lon ?? x.longitude),
+    };
+  }).filter((x) => x.lugar).slice(0, 8);
+}
+// "completa" = a maioria dos lugares tem o comparativo e (se não for incerto) coordenadas
+const completa = (g) => g.length > 0 && g.filter((x) => x.antigamente && x.hoje && (x.certeza === "incerta" || x.lat || x.lng)).length >= g.length / 2;
+async function gerarGeografia(prompt, id) {
+  let melhor = [];
+  for (const temp of [0.2, 0.5]) {
+    try {
+      const { dados, modelo } = await gerar(prompt, SCHEMA_GEO, temp);
+      const g = normalizarGeo(dados);
+      if (completa(g)) return g;
+      console.warn("Geografia incompleta", id, modelo, JSON.stringify(dados).slice(0, 500));
+      if (g.length > melhor.length) melhor = g;
+    } catch (e) { console.error("Erro na geografia", id, e); }
+  }
+  return melhor;
+}
+
 async function montar(info, db) {
   if (info.tipo === "trecho") {
     const ref = referencia(info.codigo, info.c1, info.c2, info.vers);
@@ -82,7 +115,11 @@ ${texto}
 "hoje" (onde fica atualmente: país e região, cidade ou sítio arqueológico atual), "descricao" (o papel do lugar no trecho),
 "certeza" = "conhecida" (localização bem estabelecida), "provável" (identificação mais aceita, mas debatida) ou "incerta"
 (desconhecida ou simbólica, como o Éden); "lat" e "lng" = coordenadas aproximadas do lugar, em graus decimais
-(para "incerta", use 0 e 0). Não invente localizações: na dúvida, use "incerta".`,
+(para "incerta", use 0 e 0). Não invente localizações: na dúvida, use "incerta".
+
+Preencha TODOS os campos de cada lugar, separados (não junte "antigamente" e "hoje" dentro de "descricao").
+Formato exato da resposta (exemplo):
+{"geografia":[{"lugar":"Belém","antigamente":"Pequena aldeia da Judeia, terra natal de Davi, sob o reino de Herodes","hoje":"Belém (Bayt Lahm), Cisjordânia, Palestina","descricao":"Onde Jesus nasce e os magos o encontram","certeza":"conhecida","lat":31.705,"lng":35.200}]}`,
     };
   }
   const dia = plano.dias.find((d) => d.numero === info.dia);
@@ -138,7 +175,7 @@ export async function POST(req) {
       const r = s.data();
       if (r.status === "pronto") anterior = r;
       // estudos de trecho de versões anteriores (sem línguas originais / sem mapa) podem ser gerados de novo
-      if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 3)) return "pronto";
+      if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 4)) return "pronto";
       const idade = Date.now() - (r.iniciadoEm?.toMillis?.() || 0);
       if (r.status === "gerando" && idade < 150000) return "gerando";
     }
@@ -152,11 +189,11 @@ export async function POST(req) {
     const [{ dados: estudo, modelo }, geo] = await Promise.all([
       gerar(prompt, SCHEMAS[info.tipo]),
       // se só a geografia falhar, o estudo sai mesmo assim (sem o mapa)
-      promptGeo ? gerar(promptGeo, SCHEMA_GEO, 0.2).catch((e) => { console.error("Erro na geografia", id, e); return null; }) : null,
+      promptGeo ? gerarGeografia(promptGeo, id) : null,
     ]);
-    if (promptGeo) estudo.geografia = geo?.dados?.geografia || [];
+    if (promptGeo) estudo.geografia = geo || [];
     await ref.set({
-      status: "pronto", tipo: info.tipo, versao: 3, referencia: refTxt, ...estudo,
+      status: "pronto", tipo: info.tipo, versao: 4, referencia: refTxt, ...estudo,
       modelo, geradoEm: FieldValue.serverTimestamp(),
     });
     return Response.json({ status: "pronto" });
