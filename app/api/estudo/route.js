@@ -5,7 +5,7 @@
 //   d12_oracao    -> oração e reflexões do Dia 12
 // Os estudos de trecho usam também os materiais de apoio importados (PDFs).
 import { getAdmin, usuarioDaRequisicao } from "@/lib/firebase-admin";
-import { gerar, mensagemErro, S, lista, obj } from "@/lib/gemini";
+import { gerar, mensagemErro, S, NUM, lista, obj } from "@/lib/gemini";
 import { lerId } from "@/lib/estudos";
 import { porCodigo, referencia } from "@/lib/livros";
 import { buscarPorCodigo } from "@/lib/biblia.mjs";
@@ -27,7 +27,7 @@ const SCHEMAS = {
     contextoHistorico: S,
     personagens: lista(obj({ nome: S, descricao: S })),
     povosECulturas: S,
-    geografia: lista(obj({ lugar: S, descricao: S })),
+    geografia: lista(obj({ lugar: S, antigamente: S, hoje: S, descricao: S, certeza: S, lat: NUM, lng: NUM })),
     conexoes: lista(obj({ referencia: S, explicacao: S })),
     versiculoChave: obj({ referencia: S, motivo: S }),
     glossario: lista(obj({ termo: S, significado: S })),
@@ -58,7 +58,7 @@ Use esses materiais como referência adicional: sintetize com suas palavras, nã
 quando trouxerem uma interpretação própria de uma tradição, apresente-a como uma das leituras possíveis.
 ` : ""}
 Inclua: resumo do que acontece; autoria e data provável (indique quando há debate); contexto histórico, político e social;
-personagens principais; povos e costumes citados; geografia (lugares mencionados e onde ficam hoje); conexões com outras
+personagens principais; povos e costumes citados; geografia (comparando a época bíblica com hoje); conexões com outras
 partes da Bíblia (com referências); um versículo-chave; glossário dos termos difíceis; e a mensagem central do trecho.
 
 "originais" (NAS LÍNGUAS ORIGINAIS): escolha de 2 a 5 palavras ou expressões do trecho em que o hebraico/aramaico (AT)
@@ -67,7 +67,14 @@ da história ou costuma ser mal compreendido. Para cada uma: "palavra" (como apa
 "original" (o termo na língua original + transliteração, ex.: "hesed (חֶסֶד)"), "sentido" (o significado literal e o
 campo de sentido) e "observacao" (o que muda ou se perde na tradução e por que isso importa para entender o texto).
 Seja rigoroso: use apenas termos e sentidos bem estabelecidos nos léxicos e comentários; quando houver debate entre
-estudiosos, diga isso; se não tiver segurança sobre um termo, não o inclua. Se não houver nada relevante, devolva lista vazia.`,
+estudiosos, diga isso; se não tiver segurança sobre um termo, não o inclua. Se não houver nada relevante, devolva lista vazia.
+
+"geografia": os lugares do trecho (até 8), cada um comparando a época bíblica com hoje:
+"lugar" (o nome como aparece no texto), "antigamente" (o que era e a que povo, reino ou região pertencia na época),
+"hoje" (onde fica atualmente: país e região, cidade ou sítio arqueológico atual), "descricao" (o papel do lugar no trecho),
+"certeza" = "conhecida" (localização bem estabelecida), "provável" (identificação mais aceita, mas debatida) ou "incerta"
+(desconhecida ou simbólica, como o Éden); "lat" e "lng" = coordenadas aproximadas do lugar, em graus decimais
+(para "incerta", use 0 e 0). Não invente localizações: na dúvida, use "incerta".`,
     };
   }
   const dia = plano.dias.find((d) => d.numero === info.dia);
@@ -122,8 +129,8 @@ export async function POST(req) {
     if (s.exists) {
       const r = s.data();
       if (r.status === "pronto") anterior = r;
-      // estudos de trecho antigos (sem "línguas originais") podem ser gerados de novo
-      if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 2)) return "pronto";
+      // estudos de trecho de versões anteriores (sem línguas originais / sem mapa) podem ser gerados de novo
+      if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 3)) return "pronto";
       const idade = Date.now() - (r.iniciadoEm?.toMillis?.() || 0);
       if (r.status === "gerando" && idade < 150000) return "gerando";
     }
@@ -136,7 +143,7 @@ export async function POST(req) {
     const { prompt, referencia: refTxt } = await montar(info, db);
     const { dados: estudo, modelo } = await gerar(prompt, SCHEMAS[info.tipo]);
     await ref.set({
-      status: "pronto", tipo: info.tipo, versao: 2, referencia: refTxt, ...estudo,
+      status: "pronto", tipo: info.tipo, versao: 3, referencia: refTxt, ...estudo,
       modelo, geradoEm: FieldValue.serverTimestamp(),
     });
     return Response.json({ status: "pronto" });

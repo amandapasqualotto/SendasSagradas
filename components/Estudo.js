@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import MapaBiblico, { lugaresNoMapa } from "./MapaBiblico";
 
 // Bloco de estudo gerado pela IA (estudos/{id}). Se ainda não existe, mostra o botão para gerar.
 export default function Estudo({ id, user, rotulo = "Estudar este trecho", abertoInicial = false }) {
@@ -30,7 +31,7 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
   }
 
   const pronto = est?.status === "pronto";
-  const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 2); // feito antes das "línguas originais"
+  const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 3); // feito antes das línguas originais / do mapa
   const gerando = pedindo || est?.status === "gerando";
 
   return (
@@ -40,7 +41,7 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
         : gerando ? <p className="peq"><span className="girando">✦</span> Preparando o estudo… leva uns 20 segundos.</p>
         : <button className="btn cheio peq" onClick={gerar}>✦ {rotulo}</button>}
       {erro && <p className="erro">{erro}</p>}
-      {antigo && !gerando && <p className="peq">Há uma versão nova deste estudo com as línguas originais. <button className="btn peq" onClick={gerar}>Atualizar estudo</button></p>}
+      {antigo && !gerando && <p className="peq">Há uma versão nova deste estudo, com línguas originais e mapa. <button className="btn peq" onClick={gerar}>Atualizar estudo</button></p>}
       {pronto && aberto && <Conteudo e={est} />}
     </div>
   );
@@ -74,7 +75,7 @@ function Conteudo({ e }) {
       <details><summary>Contexto histórico</summary><p>{e.contextoHistorico}</p></details>
       {e.personagens?.length > 0 && <details><summary>Personagens</summary><Lista itens={e.personagens} chave="nome" valor="descricao" /></details>}
       <details><summary>Povos e culturas</summary><p>{e.povosECulturas}</p></details>
-      {e.geografia?.length > 0 && <details><summary>Geografia</summary><Lista itens={e.geografia} chave="lugar" valor="descricao" /></details>}
+      {e.geografia?.length > 0 && <Geografia itens={e.geografia} />}
       {e.conexoes?.length > 0 && <details><summary>Conexões com outras partes da Bíblia</summary><Lista itens={e.conexoes} chave="referencia" valor="explicacao" /></details>}
       {e.originais?.length > 0 && <details><summary>Nas línguas originais</summary>
         <ul className="originais">{e.originais.map((o, i) => (
@@ -83,5 +84,25 @@ function Conteudo({ e }) {
       {e.glossario?.length > 0 && <details><summary>Glossário</summary><Lista itens={e.glossario} chave="termo" valor="significado" /></details>}
       {e.versiculoChave && <p className="chave">★ <strong>{e.versiculoChave.referencia}</strong> — {e.versiculoChave.motivo}</p>}
     </div>
+  );
+}
+
+// Geografia: mapa atual + comparação entre a época bíblica e hoje. O mapa só é montado quando a seção abre.
+function Geografia({ itens }) {
+  const [aberta, setAberta] = useState(false);
+  const temMapa = lugaresNoMapa(itens).length > 0;
+  return (
+    <details onToggle={(ev) => setAberta(ev.currentTarget.open)}><summary>Geografia: antes e hoje</summary>
+      {aberta && temMapa && <MapaBiblico lugares={itens} />}
+      {temMapa && <p className="peq">Mapa atual. Toque num ponto para comparar com a época bíblica. Pontos dourados: localização provável.</p>}
+      <ul className="geografia">{itens.map((g, i) => (
+        <li key={i}>
+          <strong>{g.lugar}</strong>{g.certeza === "provável" && <span className="selo"> localização provável</span>}{g.certeza === "incerta" && <span className="selo"> localização incerta</span>}
+          {g.antigamente && <><br /><span className="peq">Na época:</span> {g.antigamente}</>}
+          {g.hoje && <><br /><span className="peq">Hoje:</span> {g.hoje}</>}
+          {g.descricao && <><br />{g.descricao}</>}
+        </li>))}
+      </ul>
+    </details>
   );
 }
