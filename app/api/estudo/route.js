@@ -27,7 +27,6 @@ const SCHEMAS = {
     contextoHistorico: S,
     personagens: lista(obj({ nome: S, descricao: S })),
     povosECulturas: S,
-    geografia: lista(obj({ lugar: S, antigamente: S, hoje: S, descricao: S, certeza: S, lat: NUM, lng: NUM })),
     conexoes: lista(obj({ referencia: S, explicacao: S })),
     versiculoChave: obj({ referencia: S, motivo: S }),
     glossario: lista(obj({ termo: S, significado: S })),
@@ -37,6 +36,10 @@ const SCHEMAS = {
   geral: obj({ oQueEsperar: S, ligacaoEntreLeituras: S, mensagemPrincipal: S, temas: lista(S) }),
   oracao: obj({ aplicacoes: lista(S), perguntasReflexao: lista(S), oracao: S }),
 };
+// Geografia (antes e hoje + coordenadas para o mapa) vai num pedido separado e menor, feito em paralelo
+const SCHEMA_GEO = obj({
+  geografia: lista(obj({ lugar: S, antigamente: S, hoje: S, descricao: S, certeza: S, lat: NUM, lng: NUM })),
+});
 
 async function montar(info, db) {
   if (info.tipo === "trecho") {
@@ -58,7 +61,7 @@ Use esses materiais como referência adicional: sintetize com suas palavras, nã
 quando trouxerem uma interpretação própria de uma tradição, apresente-a como uma das leituras possíveis.
 ` : ""}
 Inclua: resumo do que acontece; autoria e data provável (indique quando há debate); contexto histórico, político e social;
-personagens principais; povos e costumes citados; geografia (comparando a época bíblica com hoje); conexões com outras
+personagens principais; povos e costumes citados; conexões com outras
 partes da Bíblia (com referências); um versículo-chave; glossário dos termos difíceis; e a mensagem central do trecho.
 
 "originais" (NAS LÍNGUAS ORIGINAIS): escolha de 2 a 5 palavras ou expressões do trecho em que o hebraico/aramaico (AT)
@@ -68,6 +71,11 @@ da história ou costuma ser mal compreendido. Para cada uma: "palavra" (como apa
 campo de sentido) e "observacao" (o que muda ou se perde na tradução e por que isso importa para entender o texto).
 Seja rigoroso: use apenas termos e sentidos bem estabelecidos nos léxicos e comentários; quando houver debate entre
 estudiosos, diga isso; se não tiver segurança sobre um termo, não o inclua. Se não houver nada relevante, devolva lista vazia.
+`,
+      promptGeo: `${PAPEL}
+
+Texto bíblico de ${ref} (Bíblia Livre):
+${texto}
 
 "geografia": os lugares do trecho (até 8), cada um comparando a época bíblica com hoje:
 "lugar" (o nome como aparece no texto), "antigamente" (o que era e a que povo, reino ou região pertencia na época),
@@ -140,8 +148,13 @@ export async function POST(req) {
   if (pode !== "ok") return Response.json({ status: pode });
 
   try {
-    const { prompt, referencia: refTxt } = await montar(info, db);
-    const { dados: estudo, modelo } = await gerar(prompt, SCHEMAS[info.tipo]);
+    const { prompt, promptGeo, referencia: refTxt } = await montar(info, db);
+    const [{ dados: estudo, modelo }, geo] = await Promise.all([
+      gerar(prompt, SCHEMAS[info.tipo]),
+      // se só a geografia falhar, o estudo sai mesmo assim (sem o mapa)
+      promptGeo ? gerar(promptGeo, SCHEMA_GEO, 0.2).catch((e) => { console.error("Erro na geografia", id, e); return null; }) : null,
+    ]);
+    if (promptGeo) estudo.geografia = geo?.dados?.geografia || [];
     await ref.set({
       status: "pronto", tipo: info.tipo, versao: 3, referencia: refTxt, ...estudo,
       modelo, geradoEm: FieldValue.serverTimestamp(),
