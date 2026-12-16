@@ -115,3 +115,8 @@ details.secao-dia[open]>summary::before{transform:rotate(90deg)}
 .tema-dia>span:first-child{border:1px solid var(--ouro);border-radius:99px;padding:1px 12px;font-size:.85rem;color:var(--bordo)}
 .versiculo-dia{margin:12px 0;padding:12px 16px;border-left:3px solid var(--bordo);background:rgba(176,141,87,.12);border-radius:0 8px 8px 0;font-size:1.08rem;font-style:italic}
 .versiculo-dia a{font-style:normal}
+/* --- mapa da geografia --- */
+.mapa{height:340px;margin:10px 0 6px;border:1px solid var(--ouro);border-radius:10px;overflow:hidden;z-index:0}
+.mapa .leaflet-tooltip{font:12px/1.2 inherit;padding:2px 6px}
+.geografia li{margin:.7em 0}
+.selo{font-size:.75rem;border:1px solid var(--ouro);border-radius:99px;padding:0 8px;margin-left:6px;color:var(--bordo)}
