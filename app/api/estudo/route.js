@@ -12,7 +12,7 @@ import { buscarPorCodigo } from "@/lib/biblia.mjs";
 import { buscarFontes } from "@/lib/fontes";
 import plano from "@/data/plano-365-dias.json";
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const PAPEL = `Você é um professor de teologia bíblica e de história do Antigo Oriente Próximo e do mundo greco-romano,
 escrevendo para um aplicativo cristão de leitura bíblica em português do Brasil.
@@ -62,7 +62,9 @@ function normalizarGeo(dados) {
 const completa = (g) => g.length > 0 && g.filter((x) => x.antigamente && x.hoje && (x.certeza === "incerta" || x.lat || x.lng)).length >= g.length / 2;
 async function gerarGeografia(prompt, id) {
   let melhor = [];
+  const inicio = Date.now();
   for (const temp of [0.2, 0.5]) {
+    if (temp !== 0.2 && Date.now() - inicio > 60000) break; // sem tempo para outra tentativa
     try {
       const { dados, modelo } = await gerar(prompt, SCHEMA_GEO, temp);
       const g = normalizarGeo(dados);
@@ -177,7 +179,7 @@ export async function POST(req) {
       // estudos de trecho de versões anteriores (sem línguas originais / sem mapa) podem ser gerados de novo
       if (r.status === "pronto" && (r.tipo !== "trecho" || r.versao >= 4)) return "pronto";
       const idade = Date.now() - (r.iniciadoEm?.toMillis?.() || 0);
-      if (r.status === "gerando" && idade < 150000) return "gerando";
+      if (r.status === "gerando" && idade < 320000) return "gerando";
     }
     t.set(ref, { status: "gerando", iniciadoEm: FieldValue.serverTimestamp() });
     return "ok";

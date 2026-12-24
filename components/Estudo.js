@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import MapaBiblico, { lugaresNoMapa } from "./MapaBiblico";
@@ -25,20 +25,26 @@ export default function Estudo({ id, user, rotulo = "Estudar este trecho", abert
         body: JSON.stringify({ id }),
       });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) setErro(j.erro || "Algo deu errado. Tente novamente.");
-    } catch { setErro("Sem conexão. Tente novamente."); }
+      // sem mensagem do servidor = a conexão caiu ou demorou demais (comum no celular): o servidor pode
+      // continuar gerando, e o estudo aparece sozinho quando ficar pronto
+      if (!r.ok) setErro(j.erro || "A conexão demorou demais. Se o estudo não aparecer em 1 ou 2 minutos, tente de novo.");
+    } catch { setErro("A conexão caiu. Se o estudo não aparecer em 1 ou 2 minutos, tente de novo."); }
     setPedindo(false);
   }
 
   const pronto = est?.status === "pronto";
+  useEffect(() => { if (pronto) setErro(""); }, [pronto, est?.versao]);
   const antigo = pronto && est.tipo === "trecho" && !(est.versao >= 4); // feito antes das línguas originais / do mapa
-  const gerando = pedindo || est?.status === "gerando";
+  // "gerando" travado (o servidor caiu no meio): depois de 5 min libera o botão de novo
+  const iniciado = est?.iniciadoEm?.toMillis?.() || 0;
+  const gerandoAgora = est?.status === "gerando" && (!iniciado || Date.now() - iniciado < 330000);
+  const gerando = pedindo || gerandoAgora;
 
   return (
     <div className="bloco-estudo">
       {est === undefined ? <p className="peq">Carregando…</p>
         : pronto ? <button className="btn cheio peq" onClick={() => setAberto(!aberto)}>{aberto ? "Fechar estudo" : `📖 ${rotulo}`}</button>
-        : gerando ? <p className="peq"><span className="girando">✦</span> Preparando o estudo… leva uns 20 segundos.</p>
+        : gerando ? <p className="peq"><span className="girando">✦</span> Preparando o estudo… pode levar até 1 minuto. Mantenha esta tela aberta.</p>
         : <button className="btn cheio peq" onClick={gerar}>✦ {rotulo}</button>}
       {erro && <p className="erro">{erro}</p>}
       {antigo && !gerando && <p className="peq">Há uma versão nova deste estudo, com línguas originais e mapa. <button className="btn peq" onClick={gerar}>Atualizar estudo</button></p>}
@@ -71,20 +77,26 @@ function Conteudo({ e }) {
     <div className="estudo">
       <p>{e.resumo}</p>
       {e.mensagem && <blockquote><strong>Mensagem central:</strong> {e.mensagem}</blockquote>}
-      <details><summary>Autoria e data</summary><p>{e.autoriaEData}</p></details>
-      <details><summary>Contexto histórico</summary><p>{e.contextoHistorico}</p></details>
-      {e.personagens?.length > 0 && <details><summary>Personagens</summary><Lista itens={e.personagens} chave="nome" valor="descricao" /></details>}
-      <details><summary>Povos e culturas</summary><p>{e.povosECulturas}</p></details>
-      {e.geografia?.length > 0 && <Geografia itens={e.geografia} />}
-      {e.conexoes?.length > 0 && <details><summary>Conexões com outras partes da Bíblia</summary><Lista itens={e.conexoes} chave="referencia" valor="explicacao" /></details>}
-      {e.originais?.length > 0 && <details><summary>Nas línguas originais</summary>
-        <ul className="originais">{e.originais.map((o, i) => (
-          <li key={i}><strong>“{o.palavra}”</strong> — <em>{o.original}</em><br />{o.sentido}{o.observacao && <><br /><span className="peq">{o.observacao}</span></>}</li>))}</ul>
-      </details>}
-      {e.glossario?.length > 0 && <details><summary>Glossário</summary><Lista itens={e.glossario} chave="termo" valor="significado" /></details>}
+      {secoes(e).sort((a, b) => a[0].localeCompare(b[0], "pt")).map(([titulo, el]) => <Fragment key={titulo}>{el}</Fragment>)}
       {e.versiculoChave && <p className="chave">★ <strong>{e.versiculoChave.referencia}</strong> — {e.versiculoChave.motivo}</p>}
     </div>
   );
+}
+
+// Tópicos do estudo de um trecho, em ordem alfabética do título (resumo, mensagem e versículo-chave ficam fora)
+function secoes(e) {
+  const t = [];
+  const add = (titulo, cond, corpo) => cond && t.push([titulo, titulo.startsWith("Geografia") ? corpo : <details><summary>{titulo}</summary>{corpo}</details>]);
+  add("Autoria e data", e.autoriaEData, <p>{e.autoriaEData}</p>);
+  add("Contexto histórico", e.contextoHistorico, <p>{e.contextoHistorico}</p>);
+  add("Personagens", e.personagens?.length, <Lista itens={e.personagens || []} chave="nome" valor="descricao" />);
+  add("Povos e culturas", e.povosECulturas, <p>{e.povosECulturas}</p>);
+  add("Geografia: antes e hoje", e.geografia?.length, <Geografia itens={e.geografia || []} />);
+  add("Conexões com outras partes da Bíblia", e.conexoes?.length, <Lista itens={e.conexoes || []} chave="referencia" valor="explicacao" />);
+  add("Línguas originais", e.originais?.length, <ul className="originais">{(e.originais || []).map((o, i) => (
+    <li key={i}><strong>“{o.palavra}”</strong> — <em>{o.original}</em><br />{o.sentido}{o.observacao && <><br /><span className="peq">{o.observacao}</span></>}</li>))}</ul>);
+  add("Glossário", e.glossario?.length, <Lista itens={e.glossario || []} chave="termo" valor="significado" />);
+  return t;
 }
 
 // Geografia: mapa atual + comparação entre a época bíblica e hoje. O mapa só é montado quando a seção abre.

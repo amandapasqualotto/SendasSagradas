@@ -7,6 +7,7 @@ import { porCodigo } from "@/lib/livros";
 
 const CORES = ["amarelo", "verde", "azul", "rosa"];
 const PALAVRA = /^[\p{L}'-]{2,30}$/u;
+const FRASE_MAX = 300; // seleção maior que isso não vira pergunta
 
 // Texto bíblico com: grifos (toque nos versículos), significado de palavra (selecione uma palavra) e áudio.
 export default function Leitor({ versos, codigo, titulo, user }) {
@@ -36,11 +37,14 @@ export default function Leitor({ versos, codigo, titulo, user }) {
   useEffect(() => {
     function aoSelecionar() {
       const s = window.getSelection();
-      const txt = s?.toString().trim().replace(/[.,;:!?“”"()]+$/g, "").replace(/^[“"(]+/, "");
-      const el = s?.anchorNode?.parentElement?.closest?.("[data-k]");
+      const txt = s?.toString().replace(/\s+/g, " ").trim().replace(/[.,;:!?“”"()]+$/g, "").replace(/^[“"(]+/, "")
+        .replace(/\d+/g, " ").replace(/\s+/g, " ").trim(); // tira os números dos versículos
+      const ini = s?.anchorNode?.parentElement?.closest?.("[data-k]");
+      const fim = s?.focusNode?.parentElement?.closest?.("[data-k]") || ini;
       clearTimeout(limpar.current);
-      if (txt && PALAVRA.test(txt) && el) {
-        setPalavra({ txt, k: el.dataset.k });
+      const frase = txt && txt.includes(" ") && txt.length <= FRASE_MAX;
+      if (txt && (PALAVRA.test(txt) || frase) && ini) {
+        setPalavra({ txt, k: ini.dataset.k, k2: fim.dataset.k, frase: !!frase });
         setSel([]); // o duplo clique também marca o versículo: desfaz para mostrar o botão de significado
       } else if (!txt) {
         // espera um pouco: no celular, tocar no botão pode apagar a seleção antes do clique
@@ -87,18 +91,22 @@ export default function Leitor({ versos, codigo, titulo, user }) {
 
   async function significado() {
     const [c, v] = palavra.k.split("_").map(Number);
-    const verso = versos.find((x) => x.c === c && x.v === v);
-    setSignif({ carregando: true, palavra: palavra.txt });
+    // texto dos versículos que a seleção cobre (pode ir de um versículo a outro)
+    let a = versos.findIndex((x) => chave(x) === palavra.k), b = versos.findIndex((x) => chave(x) === palavra.k2);
+    if (b < a) [a, b] = [b, a];
+    const contexto = versos.slice(a, (b < 0 ? a : b) + 1).map((x) => x.t).join(" ");
+    const ultimo = versos[b < 0 ? a : b];
+    setSignif({ carregando: true, palavra: palavra.txt, frase: palavra.frase });
     window.getSelection()?.removeAllRanges();
     setPalavra(null);
     try {
       const r = await fetch("/api/significado", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${await user.getIdToken()}` },
-        body: JSON.stringify({ palavra: palavra.txt, codigo, c, v, texto: verso?.t }),
+        body: JSON.stringify({ palavra: palavra.txt, codigo, c, v, v2: ultimo?.c === c ? ultimo.v : v, texto: contexto }),
       });
       const j = await r.json();
-      setSignif(r.ok ? j : { erro: j.erro || "Não foi possível buscar agora." });
+      setSignif(r.ok ? { ...j, frase: palavra.frase } : { erro: j.erro || "Não foi possível buscar agora.", palavra: palavra.txt });
     } catch { setSignif({ erro: "Sem conexão." }); }
   }
 
@@ -111,6 +119,7 @@ export default function Leitor({ versos, codigo, titulo, user }) {
           return (
             <span key={k}>
               {varios && (i === 0 || versos[i - 1].c !== v.c) && <span className="capitulo">Capítulo {v.c}</span>}
+              {v.h && <span className="titulo-secao">{v.h}</span>}
               <span data-k={k} onClick={(e) => tocar(v, e)}
                 className={`verso${sel.includes(k) ? " sel" : ""}${grifos[k] ? ` g-${grifos[k]}` : ""}${lendo === k ? " lendo" : ""}`}>
                 <sup>{v.v}</sup>{v.t}
@@ -119,10 +128,10 @@ export default function Leitor({ versos, codigo, titulo, user }) {
           );
         })}
       </div>
-      <p className="peq dica">Toque nos versículos para grifar ou compartilhar. Selecione uma palavra para ver o significado.</p>
+      <p className="peq dica">Toque nos versículos para grifar ou compartilhar. Selecione uma palavra ou uma frase para ver o significado.</p>
 
       {palavra && !sel.length && (
-        <div className="flutuante"><button className="btn cheio" onMouseDown={(e) => e.preventDefault()} onClick={significado}>📖 Significado de “{palavra.txt}”</button></div>
+        <div className="flutuante"><button className="btn cheio" onMouseDown={(e) => e.preventDefault()} onClick={significado}>📖 {palavra.frase ? "Explicar o trecho selecionado" : `Significado de “${palavra.txt}”`}</button></div>
       )}
 
       {sel.length > 0 && (
@@ -144,8 +153,8 @@ export default function Leitor({ versos, codigo, titulo, user }) {
       {signif && (
         <div className="modal" onClick={() => setSignif(null)}>
           <div className="card" onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0 }}>“{signif.palavra}”</h3>
-            {signif.carregando ? <p><span className="girando">✦</span> Buscando o significado…</p>
+            <h3 style={{ marginTop: 0 }} className={signif.frase ? "frase-sel" : ""}>“{signif.palavra}”</h3>
+            {signif.carregando ? <p><span className="girando">✦</span> {signif.frase ? "Buscando a explicação…" : "Buscando o significado…"}</p>
               : signif.erro ? <p className="erro">{signif.erro}</p>
               : <>
                   <p>{signif.significado}</p>

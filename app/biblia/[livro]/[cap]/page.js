@@ -32,7 +32,7 @@ export default function Capitulo() {
   useEffect(() => {
     if (!l || !(cap >= 1 && cap <= l.caps)) return;
     setTexto(null);
-    fetch(`/api/biblia?livro=${codigo}&cap=${cap}`).then((r) => r.json()).then((j) => setTexto(j.texto || false)).catch(() => setTexto(false));
+    fetch(`/api/biblia?livro=${codigo}&cap=${cap}&v=2`).then((r) => r.json()).then((j) => setTexto(j.texto || false)).catch(() => setTexto(false));
   }, [codigo, cap, l]);
 
   useEffect(() => {

@@ -46,15 +46,13 @@ export default function Dia() {
       if (!s.exists()) return setDia(false);
       const d = s.data();
       setDia(d);
-      // Plano B: se o texto ainda não foi importado para o Firestore, busca na internet
-      if (d.capitulos?.some((c) => !c.texto?.length)) {
-        try {
-          const r = await fetch(`/api/biblia?dia=${n}`);
-          if (!r.ok) throw new Error();
-          const j = await r.json();
-          setDia({ ...d, capitulos: d.capitulos.map((c, i) => ({ ...c, texto: c.texto?.length ? c.texto : j.capitulos[i]?.texto })) });
-        } catch { setErroTexto(true); }
-      }
+      // O texto com os títulos das seções vem da API (em cache na CDN); o texto salvo no Firestore é a reserva
+      try {
+        const r = await fetch(`/api/biblia?dia=${n}&v=2`);
+        if (!r.ok) throw new Error();
+        const j = await r.json();
+        setDia({ ...d, capitulos: d.capitulos.map((c, i) => ({ ...c, texto: j.capitulos[i]?.texto?.length ? j.capitulos[i].texto : c.texto })) });
+      } catch { if (d.capitulos?.some((c) => !c.texto?.length)) setErroTexto(true); }
     });
     getDoc(doc(db, "usuarios", user.uid, "progresso", String(n))).then((s) => {
       if (s.exists()) { setNota(s.data().anotacoes || ""); setFeito(!!s.data().concluido); }
