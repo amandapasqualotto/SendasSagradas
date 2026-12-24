@@ -120,3 +120,7 @@ details.secao-dia[open]>summary::before{transform:rotate(90deg)}
 .mapa .leaflet-tooltip{font:12px/1.2 inherit;padding:2px 6px}
 .geografia li{margin:.7em 0}
 .selo{font-size:.75rem;border:1px solid var(--ouro);border-radius:99px;padding:0 8px;margin-left:6px;color:var(--bordo)}
+/* --- títulos de seção entre versículos --- */
+.biblia .titulo-secao{display:block;font-family:var(--f-titulo,inherit);font-weight:700;font-size:1.05em;margin:1.1em 0 .35em;color:var(--bordo)}
+.biblia .titulo-secao:first-child{margin-top:.2em}
+.frase-sel{font-size:1.05rem;font-style:italic;line-height:1.4}
